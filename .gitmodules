@@ -1,3 +1,6 @@
 [submodule "soc/FPGBC_pantalla"]
 	path = soc/FPGBC_pantalla
 	url = https://github.com/digital-un-2026-2/FPGBC_pantalla.git
+[submodule "soc/FPGBC_cartucho"]
+	path = soc/FPGBC_cartucho
+	url = https://github.com/digital-un-2026-2/FPGBC_cartucho.git

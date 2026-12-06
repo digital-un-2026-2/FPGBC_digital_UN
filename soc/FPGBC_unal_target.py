@@ -35,6 +35,7 @@ from FPGBC_pantalla.gateware.cores.video_mipi import (
     mipi_dsi_timings,
 )
 from FPGBC_pantalla.gateware.cores.video_scene import VideoSceneMIPIDSIPHY
+from FPGBC_cartucho.FPGBC_cartridge_wb.litex.cart_ctrl_wb_litex import CartridgeWB
 
 
 # CRG ----------------------------------------------------------------------------------------------
@@ -112,6 +113,7 @@ class BaseSoC(SoCCore):
         sys_clk_freq=40e6,
         with_spi_flash=False,
         with_game_buttons=False,
+        with_cartridge=False,
         with_volume_buttons=False,
         video="",
         rom_dir=None,
@@ -239,7 +241,14 @@ class BaseSoC(SoCCore):
             )
             if self.irq.enabled:
                 self.irq.add("game_buttons", use_loc_if_exists=True)
-        # if with_volume_buttons:
+        
+        # Cartridge (Flash 8 MB + FRAM 128 KB) -----------------------------------------------------
+        if with_cartridge:
+            cart_pads = platform.request("cartridge")
+            self.cartridge = CartridgeWB(platform, cart_pads)
+            self.cartridge.add_to_soc(self)
+
+        # if with_volume_buttons
         #    self.volume_buttons = GPIOIn(pads=platform.request("volume_buttons_n"),with_irq=self.irq.enabled)
         #    if self.irq.enabled:
         #        self.irq.add("volume_buttons", use_loc_if_exists=True)
@@ -265,6 +274,11 @@ def main():
         "--with-game-buttons", action="store_true", help="Habilitar botones de juego"
     )
     parser.add_target_argument(
+        "--with-cartridge",
+        action="store_true",
+        help="Habilitar controlador de cartucho (Flash + FRAM)",
+    )
+    parser.add_target_argument(
         "--with-volume-buttons",
         action="store_true",
         help="Habilitar botones de volumen",
@@ -280,6 +294,7 @@ def main():
         toolchain="apicula",
         integrated_main_ram_size=0x4000,  # 16KiB ~16KB
         with_game_buttons=True,
+        with_cartridge=True,
     )
     args = parser.parse_args()
     output_dir = Path(
@@ -293,6 +308,7 @@ def main():
         with_volume_buttons=args.with_volume_buttons,
         video=args.video,
         rom_dir=output_dir / "gateware",
+        with_cartridge=args.with_cartridge,
         **parser.soc_argdict,
     )
 

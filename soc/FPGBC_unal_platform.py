@@ -71,8 +71,18 @@ _io = [
     ("global_rst_n", 0, Pins("120"), IOStandard("LVCMOS25"), Misc("PULL_MODE=UP")),
 
     #MIPI LDC TODO
-
-    #Cartridge TODO
+        # Cartridge (MBC5: Flash 8 MB + FRAM 128 KB)
+        ("cartridge", 0,
+            Subsignal("clk",      Pins("60")),
+            Subsignal("wr_n",     Pins("61")),
+            Subsignal("rd_n",     Pins("62")),
+            Subsignal("cs_n",     Pins("63")),
+            Subsignal("cmd_oe",   Pins("48")),
+            Subsignal("data_dir", Pins("59")),
+            Subsignal("addr",     Pins("64 65 66 67 68 69 70 71 72 76 78 79 80 82 83 84")),
+            Subsignal("data",     Pins("45 44 43 42 41 40 39 38")),
+            IOStandard("LVCMOS33")
+        ),
 
     # PSRAM Interna
     # https://github.com/litex-hub/litex-boards/blob/master/litex_boards/platforms/sipeed_tang_nano_9k.py
