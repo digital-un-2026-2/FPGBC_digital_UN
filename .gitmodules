@@ -4,3 +4,6 @@
 [submodule "soc/FPGBC_cartucho"]
 	path = soc/FPGBC_cartucho
 	url = https://github.com/digital-un-2026-2/FPGBC_cartucho.git
+[submodule "firmware/FPGBC_juego"]
+	path = firmware/FPGBC_juego
+	url = https://github.com/digital-un-2026-2/FPGBC_juego.git

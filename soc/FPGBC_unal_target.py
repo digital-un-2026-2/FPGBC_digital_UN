@@ -13,6 +13,7 @@
 # Adaptado para FPGBC unal
 #
 
+import shutil
 from pathlib import Path
 
 from migen import *
@@ -117,6 +118,7 @@ class BaseSoC(SoCCore):
         with_volume_buttons=False,
         video="",
         rom_dir=None,
+        scene_roms=None,
         **kwargs,
     ):
 
@@ -198,6 +200,17 @@ class BaseSoC(SoCCore):
                 panel_ctrl=platform.request("panel_ctrl_out"),
                 backlight=platform.request("backlight"),
             )
+        if scene_roms is not None and rom_dir is not None:
+            for name in (
+                "hud_font.hex",
+                "sprite_pattern.hex",
+                "sprite_fixed_pattern.hex",
+                "sprite_cannon.hex",
+                "background_rgb.hex",
+            ):
+                src = Path(scene_roms) / name
+                if src.exists():
+                    shutil.copyfile(src, Path(rom_dir) / name)
         elif video and with_hyperram:
             name, timings = mipi_dsi_timings(video_timings)
             hres = timings["h_active"]
@@ -241,7 +254,7 @@ class BaseSoC(SoCCore):
             )
             if self.irq.enabled:
                 self.irq.add("game_buttons", use_loc_if_exists=True)
-        
+
         # Cartridge (Flash 8 MB + FRAM 128 KB) -----------------------------------------------------
         if with_cartridge:
             cart_pads = platform.request("cartridge")
@@ -283,6 +296,16 @@ def main():
         action="store_true",
         help="Habilitar botones de volumen",
     )
+    parser.add_target_argument(
+        "--without-cartridge",
+        action="store_true",
+        help="Deshabilitar controlador de cartucho",
+    )
+    parser.add_target_argument(
+        "--scene-roms",
+        default=None,
+        help="Carpeta con ROMs .hex personalizadas para --video scene",
+    )
     parser.add_argument(
         "--video",
         choices=("framebuffer", "colorbars", "terminal", "scene"),
@@ -308,7 +331,8 @@ def main():
         with_volume_buttons=args.with_volume_buttons,
         video=args.video,
         rom_dir=output_dir / "gateware",
-        with_cartridge=args.with_cartridge,
+        scene_roms=args.scene_roms,
+        with_cartridge=args.with_cartridge and not args.without_cartridge,
         **parser.soc_argdict,
     )
 
