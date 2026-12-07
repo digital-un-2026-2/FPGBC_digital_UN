@@ -37,7 +37,12 @@ En su [datasheet](https://cdn.gowinsemi.com.cn/DS226E.pdf) indica que para la re
 Además dispone de 828Kbits de BSRAM repartidos en 46 bloques/celdas de [18Kbits](https://cdn.gowinsemi.com.cn/UG285E.pdf) que pueden ser usados en diferentes modos.
 
 ### [Cartucho](https://github.com/digital-un-2026-2/FPGBC_cartucho)
-Según lo encontrado por el Equipo Cartucho se dispone de 8MB en Flash ROM y 128KB en FRAM a los que se accede mediante un Memory Bank Controller.
+Según lo encontrado por el Equipo Cartucho se dispone de 8 MiB en Flash ROM (`S29GL064N`) y 128 KiB en FRAM (`FM28V100`) a los que se accede mediante un Memory Bank Controller (MBC5).
+
+El controlador unificado Wishbone (`CartridgeWB`, submódulo [`soc/FPGBC_cartucho`](soc/FPGBC_cartucho)) ya está integrado y **validado en hardware** en el SoC principal (`with_cartridge=True` por defecto):
+- **Flash (8 MiB, solo lectura, 512 bancos):** `0x20000000`
+- **FRAM (128 KiB, lectura/escritura, 16 bancos):** `0x90000000`
+- **Documentación y verificación en placa:** [`docs/cartucho.md`](docs/cartucho.md)
 
 ### [Memoria EEPROM](https://github.com/digital-un-2026-2/FPGBC_eeprom)
 Según lo encontrado por el Equipo EEPROM esta memoria tiene una capacidad de 4Kbits con interfaz I2C.
