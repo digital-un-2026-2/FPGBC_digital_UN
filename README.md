@@ -20,6 +20,7 @@ Si vas a programar un juego en C usando la pantalla MIPI DSI (`--video scene`) y
 - **SoC con pantalla**: `python3 soc/FPGBC_unal_target.py --video scene --build --load`
 - **Plantilla y demo interactiva**: [`firmware/test/scene/`](firmware/test/scene/) (`make` + `litex_term /dev/ttyUSB0 --kernel=demo.bin`)
 - **Referencia completa de la API gráfica (`gfx.h`)**: [`soc/FPGBC_pantalla/docs/api_grafica.md`](soc/FPGBC_pantalla/docs/api_grafica.md)
+- **Integración de Pong (`FPGBC_juego`)**: [`docs/juego_pong.md`](docs/juego_pong.md) y [`firmware/pong/`](firmware/pong/) (probado en placa con `--video scene --scene-roms firmware/FPGBC_juego/RISCV-FEMTO/rtl/consola_cartucho/roms_pong`)
 
 ---
 
