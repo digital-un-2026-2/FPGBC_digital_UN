@@ -84,6 +84,14 @@ _io = [
             IOStandard("LVCMOS33")
         ),
 
+    # Audio PWM + Amplificador TC8002D (FPGBC_sonido)
+    ("audio", 0,
+        Subsignal("audio_l", Pins("56")),
+        Subsignal("audio_r", Pins("57")),
+        Subsignal("amp_sd",  Pins("58"), Misc("PULL_MODE=NONE")),
+        IOStandard("LVCMOS33")
+    ),
+
     # PSRAM Interna
     # https://github.com/litex-hub/litex-boards/blob/master/litex_boards/platforms/sipeed_tang_nano_9k.py
     # Sin ubicación: nextpnr los restringe a los IOB internos del SiP por nombre
