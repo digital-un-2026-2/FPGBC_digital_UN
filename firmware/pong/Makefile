@@ -18,11 +18,15 @@ COMMA = ,
 REGULAR_LIBS = $(filter-out $(ALWAYS_LINK_LIBS),$(LIBS))
 ALWAYS_LINK_LIBFLAGS = $(if $(ALWAYS_LINK_LIBS),-Wl$(COMMA)--whole-archive $(ALWAYS_LINK_LIBS:lib%=-l%) -Wl$(COMMA)--no-whole-archive)
 
-all: pong.bin
+all: pong.bin pong.fbi
 	$(PYTHON) -m litex.soc.software.memusage pong.elf $(BUILD_DIR)/software/include/generated/regions.ld $(TRIPLE)
 
 %.bin: %.elf %.lst
 	$(OBJCOPY) -O binary $< $@
+	chmod -x $@
+
+%.fbi: %.bin
+	$(PYTHON) -m litex.soc.software.crcfbigen $< -o $@ -f -l
 	chmod -x $@
 
 vpath %.a $(PACKAGES:%=../%)
@@ -54,6 +58,6 @@ VPATH = $(PONG_SRC):$(PONG_ASSETS):$(HAL_SCENE_DIR):$(CPU_DIRECTORY):$(GFX_DIR)
 	$(assemble)
 
 clean:
-	$(RM) $(OBJECTS) $(OBJECTS:.o=.d) pong.elf pong.elf.map pong.lst pong.bin
+	$(RM) $(OBJECTS) $(OBJECTS:.o=.d) pong.elf pong.elf.map pong.lst pong.bin pong.fbi
 
 .PHONY: all clean

@@ -201,17 +201,17 @@ class BaseSoC(SoCCore):
                 panel_ctrl=platform.request("panel_ctrl_out"),
                 backlight=platform.request("backlight"),
             )
-        if scene_roms is not None and rom_dir is not None:
-            for name in (
-                "hud_font.hex",
-                "sprite_pattern.hex",
-                "sprite_fixed_pattern.hex",
-                "sprite_cannon.hex",
-                "background_rgb.hex",
-            ):
-                src = Path(scene_roms) / name
-                if src.exists():
-                    shutil.copyfile(src, Path(rom_dir) / name)
+            if scene_roms is not None and rom_dir is not None:
+                for name in (
+                    "hud_font.hex",
+                    "sprite_pattern.hex",
+                    "sprite_fixed_pattern.hex",
+                    "sprite_cannon.hex",
+                    "background_rgb.hex",
+                ):
+                    src = Path(scene_roms) / name
+                    if src.exists():
+                        shutil.copyfile(src, Path(rom_dir) / name)
         elif video and with_hyperram:
             name, timings = mipi_dsi_timings(video_timings)
             hres = timings["h_active"]
@@ -257,10 +257,15 @@ class BaseSoC(SoCCore):
                 self.irq.add("game_buttons", use_loc_if_exists=True)
 
         # Cartridge (Flash 8 MB + FRAM 128 KB) -----------------------------------------------------
+        # `cart_flash` | `0x20000000` | 8 MiB (`0x00800000`) | Solo lectura (`r`, cacheable)
+        # `cart_fram` | `0x90000000` | 128 KiB (`0x00020000`) | Lectura/escritura (`rw`, sin caché)
         if with_cartridge:
             cart_pads = platform.request("cartridge")
             self.cartridge = CartridgeWB(platform, cart_pads)
             self.cartridge.add_to_soc(self)
+            self.add_constant("FLASH_BOOT_ADDRESS",     0x2000_0000)
+            self.add_constant("FLASH_BOOT_REGION_BASE", 0x2000_0000)
+            self.add_constant("FLASH_BOOT_REGION_SIZE", 0x0080_0000)
 
         # if with_volume_buttons
         #    self.volume_buttons = GPIOIn(pads=platform.request("volume_buttons_n"),with_irq=self.irq.enabled)
