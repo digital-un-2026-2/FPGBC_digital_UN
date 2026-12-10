@@ -22,6 +22,7 @@ Si vas a programar un juego en C usando la pantalla MIPI DSI (`--video scene`) y
 - **Referencia completa de la API gráfica (`gfx.h`)**: [`soc/FPGBC_pantalla/docs/api_grafica.md`](soc/FPGBC_pantalla/docs/api_grafica.md)
 - **Integración de Pong y arranque desde cartucho (`FPGBC_juego`)**: [`docs/juego_pong.md`](docs/juego_pong.md) y [`firmware/pong/`](firmware/pong/) (carga dinámica de gráficos en `video_scene` sin `--scene-roms`, compilación de `pong.bin` y `pong.fbi` para `flashboot` desde `0x20000000`)
 - **Grabador USB de cartuchos (`FPGBC_cartucho`)**: [`soc/FPGBC_cartucho/FPGBC_grabador/README.md`](soc/FPGBC_cartucho/FPGBC_grabador/README.md) (programación de imágenes en la Flash NOR de 8 MiB desde `pixi shell`)
+- **Periférico de sonido (`FPGBC_sonido`)**: [`docs/sonido.md`](docs/sonido.md) y demo [`firmware/test/audio/`](firmware/test/audio/) (`AudioAPU` con salida PWM + control `TC8002D`, habilitado por defecto con `--audio`)
 
 ---
 
@@ -67,6 +68,11 @@ Así, se identifica que la FPGA es quien tiene más memoria, sin embargo, esta n
 #### MCU
 #### Convertidores de nivel
 #### Amplificador de audio
+El subsistema de audio PWM y control del amplificador `TC8002D` (`AudioAPU`, submódulo [`soc/FPGBC_sonido`](soc/FPGBC_sonido)) está integrado en el SoC principal (`--audio`, habilitado por defecto; `--no-audio` para omitirlo):
+- `audio_l` (`56`), `audio_r` (`57`), `amp_sd` (`58`, **`0` = altavoz activo**, `1` = *shutdown* del `TC8002D`)
+- Botones físicos de volumen (`volume_buttons`, habilitado por defecto con `--volume-buttons`): `up` (`119`) y `down` (`121`, `LVCMOS25`, `PULL_MODE=UP`, activos en bajo)
+- **API en C:** [`soc/FPGBC_sonido/CPU-PERIFERICO/sw/audio.h`](soc/FPGBC_sonido/CPU-PERIFERICO/sw/audio.h) y demo interactiva en [`firmware/test/audio/`](firmware/test/audio/).
+- **Documentación de integración:** [`docs/sonido.md`](docs/sonido.md).
 
 ## Herramientas
 Para el proyecto se utilizan las siguientes herramientas

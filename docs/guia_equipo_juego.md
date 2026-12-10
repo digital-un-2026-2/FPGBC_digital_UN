@@ -55,6 +55,7 @@ El SoC principal ([`soc/FPGBC_unal_target.py`](../soc/FPGBC_unal_target.py)) ya 
 - **CPU RISC-V**: `femtorv` (variante `intermissum` con soporte de interrupciones).
 - **Pantalla MIPI DSI**: motor gráfico en hardware (`VideoSceneMIPIDSIPHY`) a **~63 Hz** automáticos. El juego no dibuja píxeles: solo mueve sprites y actualiza el HUD.
 - **8 botones físicos**: `A`, `B`, `START`, `SELECT`, `UP`, `DOWN`, `LEFT`, `RIGHT` (`game_buttons`).
+- **Audio PWM y rueda de volumen**: `AudioAPU` (`audio`, pines `56`/`57`/`58` para el amplificador `TC8002D`) y botones físicos de volumen (`volume_buttons`, pines `119`/`121`).
 - **Consola UART por GB Link**: sirve para cargar el juego con `litex_term` y ver `printf()` de depuración.
 
 Compila y carga el SoC en la SRAM de la FPGA:
@@ -170,7 +171,16 @@ static inline bool boton_presionado(uint32_t bit) {
 
 *(Si necesitas interrupciones de botones, revisa [`firmware/lib_unal/game_buttons.c`](../firmware/lib_unal/game_buttons.c) y [`firmware/test/buttons/main.c`](../firmware/test/buttons/main.c).)*
 
-### C. Plantilla mínima de `main.c`
+### C. Audio PWM (`audio.h`) y rueda física de volumen (`volume_buttons`)
+
+El SoC habilita por defecto `AudioAPU` (`--audio`, submódulo [`soc/FPGBC_sonido`](../soc/FPGBC_sonido)) y la rueda de volumen (`--volume-buttons`):
+
+- Incluye [`soc/FPGBC_sonido/CPU-PERIFERICO/sw/audio.h`](../soc/FPGBC_sonido/CPU-PERIFERICO/sw/audio.h) y compila `audio.c` (ver ejemplo en [`firmware/test/audio/`](../firmware/test/audio/) y en [`firmware/pong/hal_audio.c`](../firmware/pong/hal_audio.c)).
+- Al iniciar llama `audio_init(CONFIG_CLOCK_FREQUENCY); audio_set_amp(false);` (en la placa física, `amp_sd = 0` activa el altavoz `TC8002D` y `1` lo apaga).
+- Para emitir tonos usa `audio_play_freq(freq_hz, duty)` (`duty` en `0..255`) y `audio_stop()` para silenciar.
+- La rueda de volumen se lee con `volume_buttons_in_read()` (`bit 0` = subir, `bit 1` = bajar, activos en bajo). Documentación completa en [`docs/sonido.md`](sonido.md).
+
+### D. Plantilla mínima de `main.c`
 
 ```c
 #include <stdbool.h>
