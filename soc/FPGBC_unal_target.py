@@ -14,7 +14,9 @@
 #
 
 import argparse
+import importlib.util
 import shutil
+import sys
 from pathlib import Path
 
 from migen import *
@@ -38,6 +40,31 @@ from FPGBC_pantalla.gateware.cores.video_mipi import (
 )
 from FPGBC_pantalla.gateware.cores.video_scene import VideoSceneMIPIDSIPHY
 from FPGBC_cartucho.FPGBC_cartridge_wb.litex.cart_ctrl_wb_litex import CartridgeWB
+
+
+def _load_audio_apu():
+    audio_apu_path = (
+        Path(__file__).resolve().parent
+        / "FPGBC_sonido"
+        / "CPU-PERIFERICO"
+        / "gateware"
+        / "cores"
+        / "audio_apu.py"
+    )
+    prev_dont_write_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "fpgbc_sonido_audio_apu", audio_apu_path
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = prev_dont_write_bytecode
+    return module.AudioAPU
+
+
+AudioAPU = _load_audio_apu()
 
 
 # CRG ----------------------------------------------------------------------------------------------
@@ -116,6 +143,7 @@ class BaseSoC(SoCCore):
         with_spi_flash=False,
         with_game_buttons=False,
         with_cartridge=False,
+        with_audio=False,
         with_volume_buttons=False,
         video="",
         rom_dir=None,
@@ -267,10 +295,18 @@ class BaseSoC(SoCCore):
             self.add_constant("FLASH_BOOT_REGION_BASE", 0x2000_0000)
             self.add_constant("FLASH_BOOT_REGION_SIZE", 0x0080_0000)
 
-        # if with_volume_buttons
-        #    self.volume_buttons = GPIOIn(pads=platform.request("volume_buttons_n"),with_irq=self.irq.enabled)
-        #    if self.irq.enabled:
-        #        self.irq.add("volume_buttons", use_loc_if_exists=True)
+        # Audio (PWM + amplificador TC8002D) -------------------------------------------------------
+        if with_audio:
+            audio_pads = platform.request("audio")
+            self.audio = AudioAPU(platform, audio_pads)
+
+        # Botones de volumen (pines 119 = up, 121 = down, activos en bajo) -------------------------
+        if with_volume_buttons:
+            self.volume_buttons = GPIOIn(
+                pads=platform.request("volume_buttons_n"), with_irq=self.irq.enabled
+            )
+            if self.irq.enabled:
+                self.irq.add("volume_buttons", use_loc_if_exists=True)
 
 
 # Build --------------------------------------------------------------------------------------------
@@ -299,9 +335,16 @@ def main():
         help="Habilitar controlador de cartucho (Flash + FRAM)",
     )
     parser.add_target_argument(
-        "--with-volume-buttons",
-        action="store_true",
-        help="Habilitar botones de volumen",
+        "--audio",
+        dest="with_audio",
+        action=argparse.BooleanOptionalAction,
+        help="Habilitar periférico de audio PWM (AudioAPU / TC8002D)",
+    )
+    parser.add_target_argument(
+        "--volume-buttons",
+        dest="with_volume_buttons",
+        action=argparse.BooleanOptionalAction,
+        help="Habilitar botones físicos de volumen (up/down)",
     )
     parser.add_target_argument(
         "--scene-roms",
@@ -320,6 +363,8 @@ def main():
         integrated_main_ram_size=0x4000,  # 16KiB ~16KB
         with_game_buttons=True,
         with_cartridge=True,
+        with_audio=True,
+        with_volume_buttons=True,
     )
     args = parser.parse_args()
     output_dir = Path(
@@ -335,6 +380,7 @@ def main():
         rom_dir=output_dir / "gateware",
         scene_roms=args.scene_roms,
         with_cartridge=args.with_cartridge,
+        with_audio=args.with_audio,
         **parser.soc_argdict,
     )
 

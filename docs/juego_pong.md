@@ -9,7 +9,8 @@ La idea de la integración es mantener un **bitstream genérico de consola** (si
 - **`firmware/FPGBC_juego`** *(submódulo)*: aporta la lógica portable de Pong (`Juegos/Pong/src`, `include` y `assets`) y la capa de hardware `hal_scene.c` (`RISCV-FEMTO/firmware/consola_cart_boot/pong/hal_scene.c`), que espera la inicialización del panel LCD y carga dinámicamente los sprites, el fondo y la fuente del HUD al arrancar.
 - **`soc/FPGBC_pantalla`** *(submódulo)*: aporta el motor gráfico `video_scene` sobre MIPI DSI con soporte de carga dinámica de recursos gráficos (`gfx_pattern_load`, `gfx_bg_set_pixel`, `gfx_font_clear`, `gfx_font_load_glyph` en `sw/gfx.h` y `sw/gfx.c`).
 - **`soc/FPGBC_cartucho`** *(submódulo)*: aporta el controlador Wishbone `CartridgeWB` (Flash NOR de 8 MiB en `0x20000000` + FRAM de 128 KiB en `0x90000000`) y la herramienta USB `FPGBC_grabador/` para programar imágenes en el cartucho.
-- **`firmware/pong/`**: contiene únicamente el `Makefile` y el `linker.ld` para compilar todo contra `build/FPGBC_unal_platform` y generar tanto `pong.bin` (arranque por UART) como `pong.fbi` (arranque `flashboot` desde cartucho).
+- **`soc/FPGBC_sonido`** *(submódulo)*: aporta el periférico de audio PWM `AudioAPU` y su driver `sw/audio.c` para el amplificador `TC8002D`.
+- **`firmware/pong/`**: contiene el `Makefile`, `linker.ld` y `hal_audio.c` (que enlaza `hal_tone()` y `sound_update()` con `AudioAPU` y la rueda física de volumen `volume_buttons` sin modificar `FPGBC_juego`) para compilar todo contra `build/FPGBC_unal_platform` y generar tanto `pong.bin` (arranque por UART) como `pong.fbi` (arranque `flashboot` desde cartucho).
 
 En [`soc/FPGBC_unal_target.py`](../soc/FPGBC_unal_target.py) el soporte relevante para este flujo consiste en:
 
@@ -92,6 +93,7 @@ Controles dentro del juego:
 | `START` | Seleccionar opción, sacar la pelota, pausar / continuar y pedir revancha |
 | `SELECT` | Volver al menú anterior o salir desde pausa / fin de partida |
 | `A` / `B` | Subir y bajar la raqueta del Jugador 2 en el modo `1 VS 1 LOCAL` |
+| `Vol+` / `Vol-` | Subir y bajar el volumen del audio PWM (`9` niveles, de silencio a máximo) |
 
 *(Para arrancar rápido una partida contra la IA desde la pantalla inicial: pulsa `START` en `CONTRA IA`, `START` en la dificultad y `START` para sacar.)*
 
@@ -102,4 +104,4 @@ El juego fue probado físicamente sobre la FPGBC con pantalla MIPI DSI y botones
 - **Sincronización con la pantalla (`gfx_wait_panel_ready` y `gfx_commit`):** `hal_init()` espera a que termine la inicialización LPDT del LCD (`gfx_wait_panel_ready()`) antes de cargar los gráficos dinámicos —clave para que el juego arranque bien de forma autónoma desde el cartucho— y publica cada cuadro con `gfx_commit(true)`.
 - **Carga dinámica de gráficos:** implementada en `FPGBC_pantalla` (PR #34) y `FPGBC_juego` (PR #8); `hal_scene.c` carga los patrones de raqueta/pelota, dibuja proceduralmente el fondo `24 × 24` y convierte los tiles 2bpp de `game_tiles` a glifos 1bpp para el HUD sin depender de `--scene-roms`.
 - **Logs por UART:** el diagnóstico inicial por consola está protegido bajo `#ifdef HAL_DEBUG` para no enviar texto por el mismo UART que usa el modo `1 VS 1 CABLE` (`hal_link_send` / `hal_link_recv`).
-- **Audio:** `hal_tone()` sigue sin implementar mientras se termina de asignar y conectar el pin del amplificador `TC8002D` en el SoC.
+- **Audio:** integrado en [`firmware/pong/hal_audio.c`](../firmware/pong/hal_audio.c) usando `-DUSE_SOUND`, `sound.c` de `FPGBC_juego` y `AudioAPU` (`soc/FPGBC_sonido`) con `amp_sd = 0` (altavoz `TC8002D` activo) y control de volumen mediante la rueda física (`volume_buttons`, pines `119` y `121`).

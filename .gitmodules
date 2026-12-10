@@ -7,3 +7,6 @@
 [submodule "firmware/FPGBC_juego"]
 	path = firmware/FPGBC_juego
 	url = https://github.com/digital-un-2026-2/FPGBC_juego.git
+[submodule "soc/FPGBC_sonido"]
+	path = soc/FPGBC_sonido
+	url = https://github.com/digital-un-2026-2/FPGBC_sonido.git
