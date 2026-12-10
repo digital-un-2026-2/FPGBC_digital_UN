@@ -20,7 +20,8 @@ Si vas a programar un juego en C usando la pantalla MIPI DSI (`--video scene`) y
 - **SoC con pantalla**: `python3 soc/FPGBC_unal_target.py --video scene --build --load`
 - **Plantilla y demo interactiva**: [`firmware/test/scene/`](firmware/test/scene/) (`make` + `litex_term /dev/ttyUSB0 --kernel=demo.bin`)
 - **Referencia completa de la API gráfica (`gfx.h`)**: [`soc/FPGBC_pantalla/docs/api_grafica.md`](soc/FPGBC_pantalla/docs/api_grafica.md)
-- **Integración de Pong (`FPGBC_juego`)**: [`docs/juego_pong.md`](docs/juego_pong.md) y [`firmware/pong/`](firmware/pong/) (probado en placa con `--video scene --scene-roms firmware/FPGBC_juego/RISCV-FEMTO/rtl/consola_cartucho/roms_pong`)
+- **Integración de Pong y arranque desde cartucho (`FPGBC_juego`)**: [`docs/juego_pong.md`](docs/juego_pong.md) y [`firmware/pong/`](firmware/pong/) (carga dinámica de gráficos en `video_scene` sin `--scene-roms`, compilación de `pong.bin` y `pong.fbi` para `flashboot` desde `0x20000000`)
+- **Grabador USB de cartuchos (`FPGBC_cartucho`)**: [`soc/FPGBC_cartucho/FPGBC_grabador/README.md`](soc/FPGBC_cartucho/FPGBC_grabador/README.md) (programación de imágenes en la Flash NOR de 8 MiB desde `pixi shell`)
 
 ---
 
@@ -40,10 +41,11 @@ Además dispone de 828Kbits de BSRAM repartidos en 46 bloques/celdas de [18Kbits
 ### [Cartucho](https://github.com/digital-un-2026-2/FPGBC_cartucho)
 Según lo encontrado por el Equipo Cartucho se dispone de 8 MiB en Flash ROM (`S29GL064N`) y 128 KiB en FRAM (`FM28V100`) a los que se accede mediante un Memory Bank Controller (MBC5).
 
-El controlador unificado Wishbone (`CartridgeWB`, submódulo [`soc/FPGBC_cartucho`](soc/FPGBC_cartucho)) ya está integrado y **validado en hardware** en el SoC principal (`with_cartridge=True` por defecto):
-- **Flash (8 MiB, solo lectura, 512 bancos):** `0x20000000`
+El controlador unificado Wishbone (`CartridgeWB`, submódulo [`soc/FPGBC_cartucho`](soc/FPGBC_cartucho)) ya está integrado y **validado en hardware** en el SoC principal (`--cartridge`, habilitado por defecto):
+- **Flash (8 MiB, solo lectura, 512 bancos):** `0x20000000` (con `FLASH_BOOT_ADDRESS` para arranque automático de imágenes `.fbi`)
 - **FRAM (128 KiB, lectura/escritura, 16 bancos):** `0x90000000`
 - **Documentación y verificación en placa:** [`docs/cartucho.md`](docs/cartucho.md)
+- **Grabador USB de cartuchos:** [`soc/FPGBC_cartucho/FPGBC_grabador/`](soc/FPGBC_cartucho/FPGBC_grabador/README.md)
 
 ### [Memoria EEPROM](https://github.com/digital-un-2026-2/FPGBC_eeprom)
 Según lo encontrado por el Equipo EEPROM esta memoria tiene una capacidad de 4Kbits con interfaz I2C.
