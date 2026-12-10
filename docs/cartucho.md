@@ -76,3 +76,24 @@ Probado en consola física **FPGBC** con cartucho **EverSave MBC5** (`S29GL064N`
 - **FRAM (`0x90000000`):** escritura y lectura verificadas en orden *little-endian* correcto (`0x12345678` → `78 56 34 12`), independencia entre bancos (`0`, `1` y `15`), persistencia tras reinicio y `mem_test` cruzando frontera de bancos.
 - **Acceso intercalado Flash + FRAM:** transiciones consecutivas entre ambas memorias sin corrupción de datos ni contención en el bus.
 - **Hardware físico confirmado:** asignación y polaridad de `cmd_oe` (pin `48`), `data_dir` (pin `59`) y orden no invertido de `D0..D7` (pines `45..38`).
+
+---
+
+## 5. Arranque autónomo de juegos (`flashboot`) y grabador USB
+
+Cuando `--cartridge` está activo, [`soc/FPGBC_unal_target.py`](../soc/FPGBC_unal_target.py) expone las constantes de arranque de LiteX sobre `cart_flash`:
+
+- `FLASH_BOOT_ADDRESS = 0x2000_0000`
+- `FLASH_BOOT_REGION_BASE = 0x2000_0000`
+- `FLASH_BOOT_REGION_SIZE = 0x0080_0000`
+
+Al iniciar, la BIOS de LiteX busca en `0x20000000` una imagen `.fbi` (cabecera de 8 bytes en *little-endian* con longitud y CRC32 generada con `python3 -m litex.soc.software.crcfbigen <juego>.bin -o <juego>.fbi -f -l`), valida el CRC32, la copia a `main_ram` y la ejecuta automáticamente.
+
+Para programar imágenes en la Flash NOR del cartucho desde `pixi shell` se incluye el grabador USB en [`soc/FPGBC_cartucho/FPGBC_grabador/`](../soc/FPGBC_cartucho/FPGBC_grabador/README.md) (ver flujo completo con Pong en [`docs/juego_pong.md`](juego_pong.md)):
+
+```bash
+cp firmware/pong/pong.fbi firmware/pong/pong_cart.bin
+make -C soc/FPGBC_cartucho/FPGBC_grabador estado
+make -C soc/FPGBC_cartucho/FPGBC_grabador cartucho ROM="$PWD/firmware/pong/pong_cart.bin"
+make -C soc/FPGBC_cartucho/FPGBC_grabador restaurar
+```

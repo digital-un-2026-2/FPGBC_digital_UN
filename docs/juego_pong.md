@@ -1,19 +1,21 @@
 # Integración del juego Pong en la FPGBC
 
-En este documento se explica cómo quedó integrado el juego **Pong** del repositorio [`FPGBC_juego`](https://github.com/digital-un-2026-2/FPGBC_juego) dentro de `FPGBC_digital_UN`, cómo compilarlo y cargarlo en la consola, y cómo se mapean la pantalla y los botones físicos sobre el SoC LiteX (`--video scene`).
+En este documento se explica cómo quedó integrado el juego **Pong** del repositorio [`FPGBC_juego`](https://github.com/digital-un-2026-2/FPGBC_juego) dentro de `FPGBC_digital_UN`, cómo compilarlo (`pong.bin` y `pong.fbi`), cómo cargarlo por serial o **arrancarlo de forma autónoma desde el cartucho**, y cómo se mapean la pantalla y los botones físicos sobre el SoC LiteX (`--video scene`).
 
 ## Cómo se conectan las piezas
 
-La idea de la integración es no duplicar el código del juego ni tocar el submódulo de pantalla:
+La idea de la integración es mantener un **bitstream genérico de consola** (sin resintetizar la FPGA por juego) y no duplicar código entre submódulos:
 
-- **`firmware/FPGBC_juego`** *(submódulo)*: aporta la lógica portable de Pong (`Juegos/Pong/src`, `include` y `assets`), la capa de hardware `hal_scene.c` (`RISCV-FEMTO/firmware/consola_cart_boot/pong/hal_scene.c`) y las ROMs gráficas de cancha, raquetas, pelota y fuente (`RISCV-FEMTO/rtl/consola_cartucho/roms_pong/`).
-- **`soc/FPGBC_pantalla`** *(submódulo)*: aporta el motor gráfico `video_scene` sobre MIPI DSI y su librería en C (`sw/gfx.h`, `sw/gfx.c`).
-- **`firmware/pong/`**: contiene únicamente el `Makefile` y el `linker.ld` para compilar todo contra `build/FPGBC_unal_platform` y generar `pong.bin`.
+- **`firmware/FPGBC_juego`** *(submódulo)*: aporta la lógica portable de Pong (`Juegos/Pong/src`, `include` y `assets`) y la capa de hardware `hal_scene.c` (`RISCV-FEMTO/firmware/consola_cart_boot/pong/hal_scene.c`), que espera la inicialización del panel LCD y carga dinámicamente los sprites, el fondo y la fuente del HUD al arrancar.
+- **`soc/FPGBC_pantalla`** *(submódulo)*: aporta el motor gráfico `video_scene` sobre MIPI DSI con soporte de carga dinámica de recursos gráficos (`gfx_pattern_load`, `gfx_bg_set_pixel`, `gfx_font_clear`, `gfx_font_load_glyph` en `sw/gfx.h` y `sw/gfx.c`).
+- **`soc/FPGBC_cartucho`** *(submódulo)*: aporta el controlador Wishbone `CartridgeWB` (Flash NOR de 8 MiB en `0x20000000` + FRAM de 128 KiB en `0x90000000`) y la herramienta USB `FPGBC_grabador/` para programar imágenes en el cartucho.
+- **`firmware/pong/`**: contiene únicamente el `Makefile` y el `linker.ld` para compilar todo contra `build/FPGBC_unal_platform` y generar tanto `pong.bin` (arranque por UART) como `pong.fbi` (arranque `flashboot` desde cartucho).
 
-Para que `video_scene` use los gráficos de Pong sin modificar archivos dentro de `soc/FPGBC_pantalla`, se agregaron dos opciones en [`soc/FPGBC_unal_target.py`](../soc/FPGBC_unal_target.py):
+En [`soc/FPGBC_unal_target.py`](../soc/FPGBC_unal_target.py) el soporte relevante para este flujo consiste en:
 
-- `--scene-roms <carpeta>`: copia las ROMs `.hex` personalizadas (`background_rgb.hex`, `hud_font.hex`, `sprite_pattern.hex`, `sprite_fixed_pattern.hex`, `sprite_cannon.hex`) al directorio de gateware antes de sintetizar.
-- `--no-cartridge`: permite omitir el controlador de cartucho (habilitado por defecto con `--cartridge`) si se quiere generar un bitstream solo para probar pantalla y juego.
+- **Arranque desde cartucho (`--cartridge`, habilitado por defecto):** además de mapear `cart_flash` (`0x20000000`, 8 MiB) y `cart_fram` (`0x90000000`, 128 KiB), define `FLASH_BOOT_ADDRESS = 0x2000_0000`, `FLASH_BOOT_REGION_BASE = 0x2000_0000` y `FLASH_BOOT_REGION_SIZE = 0x0080_0000`. Con esto, la BIOS de LiteX busca automáticamente al encender una imagen `.fbi` válida al inicio de la Flash del cartucho, verifica su longitud y CRC32, la copia a `main_ram` y salta a ejecutarla.
+- **`--no-cartridge`**: permite omitir el controlador de cartucho si se quiere generar un bitstream solo para probar pantalla y juego por UART.
+- **`--scene-roms <carpeta>`** *(opcional)*: sigue disponible para sobrescribir las ROMs `.hex` por defecto en tiempo de síntesis, pero **ya no es necesario para Pong** porque sus gráficos se cargan dinámicamente por software al iniciar.
 
 ## Cómo sintetizar, compilar y correr Pong
 
@@ -23,21 +25,40 @@ Para que `video_scene` use los gráficos de Pong sin modificar archivos dentro d
    pixi shell
    ```
 
-2. Sintetiza y carga el SoC con `video_scene` y las ROMs gráficas de Pong (esto solo hay que repetirlo si cambias el hardware o los `.hex`):
+2. Sintetiza el SoC genérico con `video_scene` y soporte de cartucho (usa `--load` para pruebas en SRAM o `--flash` para dejarlo persistente en la Flash externa de la FPGA):
    ```bash
-   python3 soc/FPGBC_unal_target.py \
-     --video scene \
-     --scene-roms firmware/FPGBC_juego/RISCV-FEMTO/rtl/consola_cartucho/roms_pong \
-     --build --load
+   python3 soc/FPGBC_unal_target.py --video scene --build --load
    ```
 
-3. Compila el firmware del juego y cárgalo por el puerto serie del GB Link:
+3. Compila el firmware del juego (genera `firmware/pong/pong.bin` y `firmware/pong/pong.fbi`):
    ```bash
    make -C firmware/pong
-   litex_term /dev/ttyUSB0 --kernel=firmware/pong/pong.bin
    ```
 
-El binario ocupa alrededor de **12.9 KiB** en `main_ram` (cabe en los 16 KiB integrados por defecto, sin necesidad de habilitar la PSRAM) y **0.73 KiB** en `sram` (con más de 7 KiB libres para la pila).
+   El binario ocupa **13.86 KiB** (`14192 bytes`) en `main_ram` (cabe en los 16 KiB integrados por defecto, sin necesidad de habilitar la PSRAM) y **0.73 KiB** en `sram` (con `7.27 KiB` libres para la pila). `pong.fbi` agrega la cabecera de 8 bytes de LiteX (`length` + `CRC32` en little-endian, `14200 bytes` en total).
+
+### Opción A: prueba rápida por UART (GB Link)
+
+```bash
+litex_term /dev/ttyUSB0 --kernel=firmware/pong/pong.bin
+```
+
+### Opción B: arranque autónomo desde el cartucho
+
+1. Deja el bitstream del SoC guardado en la Flash externa de la FPGA (una sola vez mientras no cambie el hardware):
+   ```bash
+   python3 soc/FPGBC_unal_target.py --video scene --build --flash
+   ```
+
+2. Copia `pong.fbi` con extensión `.bin` (el grabador acepta `.bin`, `.gb`, `.gbc` y `.hex`) y prográmalo en la NOR del cartucho usando [`soc/FPGBC_cartucho/FPGBC_grabador`](../soc/FPGBC_cartucho/FPGBC_grabador/README.md) desde `pixi shell`:
+   ```bash
+   cp firmware/pong/pong.fbi firmware/pong/pong_cart.bin
+   make -C soc/FPGBC_cartucho/FPGBC_grabador estado
+   make -C soc/FPGBC_cartucho/FPGBC_grabador cartucho ROM="$PWD/firmware/pong/pong_cart.bin"
+   make -C soc/FPGBC_cartucho/FPGBC_grabador restaurar
+   ```
+
+   *(El grabador compila y carga temporalmente su propio bitstream en la SRAM de la FPGA usando las herramientas de Pixi —`yosys`, `nextpnr-himbaechel`, `gowin_pack` y `pyserial`— sin sobrescribir la Flash externa de la FPGA. Al ejecutar `make restaurar` o reiniciar la consola, la FPGA arranca el SoC desde MSPI y la BIOS de LiteX ejecuta `pong` automáticamente desde `0x20000000`. Si el CH32V203 aún no tiene instalado el firmware del grabador, consulta la guía de instalación en [`soc/FPGBC_cartucho/FPGBC_grabador/README.md`](../soc/FPGBC_cartucho/FPGBC_grabador/README.md).)*
 
 ## Resolución y cómo cuadra en la pantalla
 
@@ -78,6 +99,7 @@ Controles dentro del juego:
 
 El juego fue probado físicamente sobre la FPGBC con pantalla MIPI DSI y botones funcionales. Algunos detalles importantes a tener en cuenta:
 
-- **Sincronización con la pantalla (`gfx_commit`):** inicialmente `hal_scene.c` esperaba `gfx_is_panel_ready()` al arrancar y, si devolvía `0`, dejaba de llamar a `gfx_commit(true)`, congelando la escena. Se corrigió en el PR #7 de `FPGBC_juego` para publicar siempre con `gfx_commit(true)` en cada cuadro (igual que [`firmware/test/scene/main.c`](../firmware/test/scene/main.c)).
+- **Sincronización con la pantalla (`gfx_wait_panel_ready` y `gfx_commit`):** `hal_init()` espera a que termine la inicialización LPDT del LCD (`gfx_wait_panel_ready()`) antes de cargar los gráficos dinámicos —clave para que el juego arranque bien de forma autónoma desde el cartucho— y publica cada cuadro con `gfx_commit(true)`.
+- **Carga dinámica de gráficos:** implementada en `FPGBC_pantalla` (PR #34) y `FPGBC_juego` (PR #8); `hal_scene.c` carga los patrones de raqueta/pelota, dibuja proceduralmente el fondo `24 × 24` y convierte los tiles 2bpp de `game_tiles` a glifos 1bpp para el HUD sin depender de `--scene-roms`.
 - **Logs por UART:** el diagnóstico inicial por consola está protegido bajo `#ifdef HAL_DEBUG` para no enviar texto por el mismo UART que usa el modo `1 VS 1 CABLE` (`hal_link_send` / `hal_link_recv`).
 - **Audio:** `hal_tone()` sigue sin implementar mientras se termina de asignar y conectar el pin del amplificador `TC8002D` en el SoC.
