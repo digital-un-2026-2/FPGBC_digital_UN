@@ -13,6 +13,7 @@
 # Adaptado para FPGBC unal
 #
 
+import argparse
 import shutil
 from pathlib import Path
 
@@ -287,19 +288,15 @@ def main():
         "--with-game-buttons", action="store_true", help="Habilitar botones de juego"
     )
     parser.add_target_argument(
-        "--with-cartridge",
-        action="store_true",
+        "--cartridge",
+        dest="with_cartridge",
+        action=argparse.BooleanOptionalAction,
         help="Habilitar controlador de cartucho (Flash + FRAM)",
     )
     parser.add_target_argument(
         "--with-volume-buttons",
         action="store_true",
         help="Habilitar botones de volumen",
-    )
-    parser.add_target_argument(
-        "--without-cartridge",
-        action="store_true",
-        help="Deshabilitar controlador de cartucho",
     )
     parser.add_target_argument(
         "--scene-roms",
@@ -332,7 +329,7 @@ def main():
         video=args.video,
         rom_dir=output_dir / "gateware",
         scene_roms=args.scene_roms,
-        with_cartridge=args.with_cartridge and not args.without_cartridge,
+        with_cartridge=args.with_cartridge,
         **parser.soc_argdict,
     )
 

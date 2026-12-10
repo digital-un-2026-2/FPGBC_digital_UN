@@ -13,7 +13,7 @@ La idea de la integración es no duplicar el código del juego ni tocar el subm�
 Para que `video_scene` use los gráficos de Pong sin modificar archivos dentro de `soc/FPGBC_pantalla`, se agregaron dos opciones en [`soc/FPGBC_unal_target.py`](../soc/FPGBC_unal_target.py):
 
 - `--scene-roms <carpeta>`: copia las ROMs `.hex` personalizadas (`background_rgb.hex`, `hud_font.hex`, `sprite_pattern.hex`, `sprite_fixed_pattern.hex`, `sprite_cannon.hex`) al directorio de gateware antes de sintetizar.
-- `--without-cartridge`: permite omitir el controlador de cartucho si se quiere generar un bitstream solo para probar pantalla y juego.
+- `--no-cartridge`: permite omitir el controlador de cartucho (habilitado por defecto con `--cartridge`) si se quiere generar un bitstream solo para probar pantalla y juego.
 
 ## Cómo sintetizar, compilar y correr Pong
 
