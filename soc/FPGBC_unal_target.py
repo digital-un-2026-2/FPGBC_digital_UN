@@ -116,6 +116,7 @@ class BaseSoC(SoCCore):
         with_spi_flash=False,
         with_game_buttons=False,
         with_cartridge=False,
+        with_link32=False,
         with_volume_buttons=False,
         video="",
         rom_dir=None,
@@ -140,8 +141,9 @@ class BaseSoC(SoCCore):
 
         gb_link_uart_pads = GB_Link_UART_Pads()
         gb_link_pads = platform.request("GB_Link")
-        gb_link_uart_pads.tx = gb_link_pads.serial_out
-        gb_link_uart_pads.rx = gb_link_pads.serial_in
+        # Preserve the local UART (e.g. video terminal), but never share link pads.
+        gb_link_uart_pads.tx = Signal() if with_link32 else gb_link_pads.serial_out
+        gb_link_uart_pads.rx = Constant(1) if with_link32 else gb_link_pads.serial_in
 
         SoCCore.__init__(
             self,
@@ -151,6 +153,10 @@ class BaseSoC(SoCCore):
             uart_pads=gb_link_uart_pads,
             **kwargs,
         )
+
+        if with_link32:
+            from FPGBC_red.gateware.cores.link32_litex import Link32Host
+            self.link32 = Link32Host(platform, gb_link_pads, sys_clk_freq)
 
         # SPI Flash: 25Q16JVSIQ ----------------------------------------------------------------------
         if with_spi_flash:
@@ -283,7 +289,8 @@ def main():
         "--sys-clk-freq", default=40e6, type=float, help="System clock frequency."
     )
     # parser.add_target_argument("--with-spi-flash", action="store_true",      help="Enable memory-mapped SPI flash.")
-    # parser.add_argument("--with-gb-link-uart",action="store_true",default=True,help="UART via GB Link Port")
+    parser.add_target_argument("--with-link32", action="store_true",
+        help="Usar el puerto GB Link para LINK32 HOST en lugar de la UART física.")
     parser.add_target_argument(
         "--with-game-buttons", action="store_true", help="Habilitar botones de juego"
     )
@@ -330,6 +337,7 @@ def main():
         rom_dir=output_dir / "gateware",
         scene_roms=args.scene_roms,
         with_cartridge=args.with_cartridge,
+        with_link32=args.with_link32,
         **parser.soc_argdict,
     )
 
