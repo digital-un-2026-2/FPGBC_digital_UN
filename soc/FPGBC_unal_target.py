@@ -116,7 +116,7 @@ class BaseSoC(SoCCore):
         with_spi_flash=False,
         with_game_buttons=False,
         with_cartridge=False,
-        with_link32=False,
+
         with_volume_buttons=False,
         video="",
         rom_dir=None,
@@ -136,27 +136,23 @@ class BaseSoC(SoCCore):
         )
 
         # SoCCore ----------------------------------------------------------------------------------
-        class GB_Link_UART_Pads:
-            pass
-
-        gb_link_uart_pads = GB_Link_UART_Pads()
-        gb_link_pads = platform.request("GB_Link")
-        # Preserve the local UART (e.g. video terminal), but never share link pads.
-        gb_link_uart_pads.tx = Signal() if with_link32 else gb_link_pads.serial_out
-        gb_link_uart_pads.rx = Constant(1) if with_link32 else gb_link_pads.serial_in
+        # UART interna para la consola de video; RX permanece en reposo.
+        class LocalUARTPads:
+            def __init__(self):
+                self.tx = Signal()
+                self.rx = Constant(1)
 
         SoCCore.__init__(
             self,
             platform,
             sys_clk_freq,
             ident="LiteX SoC on FPGBC",
-            uart_pads=gb_link_uart_pads,
+            uart_pads=LocalUARTPads(),
             **kwargs,
         )
 
-        if with_link32:
-            from FPGBC_red.gateware.cores.link32_litex import Link32Host
-            self.link32 = Link32Host(platform, gb_link_pads, sys_clk_freq)
+        from FPGBC_red.gateware.cores.link32_litex import Link32Host
+        self.link32 = Link32Host(platform, platform.request("GB_Link"), sys_clk_freq)
 
         # SPI Flash: 25Q16JVSIQ ----------------------------------------------------------------------
         if with_spi_flash:
@@ -289,8 +285,7 @@ def main():
         "--sys-clk-freq", default=40e6, type=float, help="System clock frequency."
     )
     # parser.add_target_argument("--with-spi-flash", action="store_true",      help="Enable memory-mapped SPI flash.")
-    parser.add_target_argument("--with-link32", action="store_true",
-        help="Usar el puerto GB Link para LINK32 HOST en lugar de la UART física.")
+
     parser.add_target_argument(
         "--with-game-buttons", action="store_true", help="Habilitar botones de juego"
     )
@@ -337,7 +332,7 @@ def main():
         rom_dir=output_dir / "gateware",
         scene_roms=args.scene_roms,
         with_cartridge=args.with_cartridge,
-        with_link32=args.with_link32,
+
         **parser.soc_argdict,
     )
 
