@@ -42,6 +42,7 @@ from FPGBC_pantalla.gateware.cores.video_mipi import (
 from FPGBC_pantalla.gateware.cores.video_scene import VideoSceneMIPIDSIPHY
 from FPGBC_cartucho.FPGBC_cartridge_wb.litex.cart_ctrl_wb_litex import CartridgeWB
 from FPGBC_eeprom.gateware.i2c_litex import I2CEEPROMController
+from FPGBC_red.gateware.cores.link32_litex import Link32Host
 
 
 def _load_audio_apu():
@@ -148,6 +149,7 @@ class BaseSoC(SoCCore):
         with_audio=False,
         with_volume_buttons=False,
         with_eeprom_i2c=False,
+        with_link=False,
         video="",
         rom_dir=None,
         scene_roms=None,
@@ -171,8 +173,14 @@ class BaseSoC(SoCCore):
 
         gb_link_uart_pads = GB_Link_UART_Pads()
         gb_link_pads = platform.request("GB_Link")
-        gb_link_uart_pads.tx = gb_link_pads.serial_out
-        gb_link_uart_pads.rx = gb_link_pads.serial_in
+        if with_link:
+            # Pines 27/28 los usa Link32Host (UART Verilog a 38400); la UART de LiteX
+            # queda en señales internas para conservar CSR_UART_BASE y permitir flashboot.
+            gb_link_uart_pads.tx = Signal()
+            gb_link_uart_pads.rx = Constant(1)
+        else:
+            gb_link_uart_pads.tx = gb_link_pads.serial_out
+            gb_link_uart_pads.rx = gb_link_pads.serial_in
 
         SoCCore.__init__(
             self,
@@ -182,6 +190,10 @@ class BaseSoC(SoCCore):
             uart_pads=gb_link_uart_pads,
             **kwargs,
         )
+
+        # Puerto Link 1 VS 1 (UART 8N1 38400 en Verilog, FPGBC_red) --------------------------------
+        if with_link:
+            self.link32 = Link32Host(platform, gb_link_pads, sys_clk_freq)
 
         # SPI Flash: 25Q16JVSIQ ----------------------------------------------------------------------
         if with_spi_flash:
@@ -373,6 +385,12 @@ def main():
         help="Habilitar botones físicos de volumen (up/down)",
     )
     parser.add_target_argument(
+        "--link",
+        dest="with_link",
+        action=argparse.BooleanOptionalAction,
+        help="Habilitar UART Verilog en el puerto GB Link (Link32Host, desactiva litex_term por Link)",
+    )
+    parser.add_target_argument(
         "--scene-roms",
         default=None,
         help="Carpeta con ROMs .hex personalizadas para --video scene",
@@ -392,6 +410,7 @@ def main():
         with_cartridge=True,
         with_audio=True,
         with_volume_buttons=True,
+        with_link=False,
     )
     args = parser.parse_args()
     output_dir = Path(
@@ -409,6 +428,7 @@ def main():
         scene_roms=args.scene_roms,
         with_cartridge=args.with_cartridge,
         with_audio=args.with_audio,
+        with_link=args.with_link,
         **parser.soc_argdict,
     )
 

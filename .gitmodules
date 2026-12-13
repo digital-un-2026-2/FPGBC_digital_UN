@@ -13,3 +13,6 @@
 [submodule "soc/FPGBC_eeprom"]
 	path = soc/FPGBC_eeprom
 	url = https://github.com/digital-un-2026-2/FPGBC_eeprom.git
+[submodule "soc/FPGBC_red"]
+	path = soc/FPGBC_red
+	url = https://github.com/digital-un-2026-2/FPGBC_red.git

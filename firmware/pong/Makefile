@@ -5,16 +5,17 @@ include $(SOC_DIRECTORY)/software/common.mak
 
 GFX_DIR       := ../../soc/FPGBC_pantalla/sw
 AUDIO_DIR     := ../../soc/FPGBC_sonido/CPU-PERIFERICO/sw
+LINK_DIR      := ../../soc/FPGBC_red/firmware
 JUEGO_DIR     := ../FPGBC_juego
 PONG_SRC      := $(JUEGO_DIR)/Juegos/Pong/src
 PONG_INC      := $(JUEGO_DIR)/Juegos/Pong/include
 PONG_ASSETS   := $(JUEGO_DIR)/Juegos/Pong/assets
 HAL_SCENE_DIR := $(JUEGO_DIR)/RISCV-FEMTO/firmware/consola_cart_boot/pong
 
-INCLUDES += -I.. -I$(GFX_DIR) -I$(AUDIO_DIR) -I$(PONG_INC)
-CFLAGS   += -DUSE_SOUND
+INCLUDES += -I.. -I$(HAL_SCENE_DIR) -I$(GFX_DIR) -I$(AUDIO_DIR) -I$(LINK_DIR) -I$(PONG_INC)
+CFLAGS   += -DUSE_SOUND -DUART_LINK_WRAP
 
-OBJECTS = crt0.o main.o game.o link.o tiles.o sound.o hal_scene.o hal_audio.o gfx.o audio.o
+OBJECTS = crt0.o main.o game.o link.o tiles.o sound.o hal_scene.o hal_audio.o uart_link.o gfx.o audio.o
 
 COMMA = ,
 REGULAR_LIBS = $(filter-out $(ALWAYS_LINK_LIBS),$(LIBS))
@@ -37,7 +38,9 @@ pong.lst: pong.elf
 	$(OBJDUMP) -d -S $< > $@
 
 pong.elf: $(OBJECTS)
-	$(CC) $(LDFLAGS) -T linker.ld -N -Wl,--wrap=hal_tone -Wl,--wrap=sound_update -o $@ \
+	$(CC) $(LDFLAGS) -T linker.ld -N \
+		-Wl,--wrap=hal_tone -Wl,--wrap=sound_update \
+		-Wl,--wrap=hal_link_send -Wl,--wrap=hal_link_recv -o $@ \
 		$(OBJECTS) \
 		$(PACKAGES:%=-L$(BUILD_DIR)/software/%) \
 		-Wl,--start-group \
@@ -50,8 +53,9 @@ pong.elf: $(OBJECTS)
 
 -include $(OBJECTS:.o=.d)
 
-# PONG_SRC primero para que main.c sea el de Pong y no el de la BIOS
-VPATH = $(PONG_SRC):$(PONG_ASSETS):$(HAL_SCENE_DIR):$(CPU_DIRECTORY):$(GFX_DIR):$(AUDIO_DIR)
+# HAL_SCENE_DIR primero (game.c y hal_scene.c para video_scene 15x15 + EEPROM lib_unal);
+# luego PONG_SRC para que main.c sea el de Pong y no el de la BIOS.
+VPATH = $(HAL_SCENE_DIR):$(PONG_SRC):$(PONG_ASSETS):$(CPU_DIRECTORY):$(GFX_DIR):$(AUDIO_DIR):$(LINK_DIR)
 
 %.o: %.c
 	$(compile)
