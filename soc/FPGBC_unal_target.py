@@ -348,7 +348,11 @@ def main():
         "--with-game-buttons", action="store_true", help="Habilitar botones de juego"
     )
     parser.add_target_argument(
-        "--with-eeprom-i2c", action="store_true", help="Habilitar EEPROM I2C"
+        "--eeprom-i2c",
+        "--with-eeprom-i2c",
+        dest="with_eeprom_i2c",
+        action=argparse.BooleanOptionalAction,
+        help="Habilitar controlador EEPROM I2C (ST24C04)",
     )
     parser.add_target_argument(
         "--cartridge",

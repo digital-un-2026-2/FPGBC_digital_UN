@@ -6,11 +6,11 @@
 #include <libbase/uart.h>
 #include <libbase/console.h>
 #include <generated/csr.h>
-#include "eeprom_perfil.h"
+#include <lib_unal/eeprom_perfil.h>
 
 static void leer_linea(char *buf, int max_len) {
     int i = 0;
-    while (i < max_len - 1) {
+    while (1) {
         int c = getchar();
         if (c == '\r' || c == '\n') {
             if (i == 0) continue;
@@ -23,7 +23,7 @@ static void leer_linea(char *buf, int max_len) {
             }
             continue;
         }
-        if (c >= 32 && c <= 126) {
+        if (c >= 32 && c <= 126 && i < max_len - 1) {
             buf[i++] = (char)c;
             putchar(c);
         }
@@ -48,10 +48,13 @@ static void mostrar_todas_las_ranuras(void) {
 
 static int pedir_ranura(void) {
     printf("Seleccione ranura (1, 2 o 3): ");
-    int c = getchar();
+    int c;
+    do {
+        c = getchar();
+    } while (c == '\r' || c == '\n');
     printf("%c\r\n", c);
     if (c >= '1' && c <= '3') {
-        return c - '1'; // Retorna 0, 1 o 2
+        return c - '1'; /* Retorna 0, 1 o 2 */
     }
     printf("Ranura invalida.\r\n");
     return -1;
@@ -64,7 +67,7 @@ int main(void) {
 #endif
     uart_init();
 
-    char nombre_input[MAX_NAME_LEN + 1];
+    char nombre_input[PERFIL_MAX_NAME_LEN + 1];
     uint8_t slot_activo = 0;
 
     printf("\r\n==================================================\r\n");
@@ -87,7 +90,10 @@ int main(void) {
         printf("  5. Resetear ranura activa\r\n");
         printf("> ");
 
-        int op = getchar();
+        int op;
+        do {
+            op = getchar();
+        } while (op == '\r' || op == '\n');
         printf("%c\r\n", op);
 
         switch (op) {
@@ -103,7 +109,7 @@ int main(void) {
                 break;
             }
             case '3':
-                printf("Nombre para Ranura %u (max %d chars): ", slot_activo + 1, MAX_NAME_LEN);
+                printf("Nombre para Ranura %u (max %d chars): ", slot_activo + 1, PERFIL_MAX_NAME_LEN);
                 leer_linea(nombre_input, sizeof(nombre_input));
                 if (perfil_guardar_nombre(slot_activo, nombre_input, true)) {
                     printf("[OK] Guardado en Ranura %u.\r\n", slot_activo + 1);

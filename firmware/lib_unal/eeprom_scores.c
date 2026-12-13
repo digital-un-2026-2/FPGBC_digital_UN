@@ -1,73 +1,89 @@
-#include "eeprom_scores.h"
 #include <generated/mem.h>
+
+#ifdef EEPROM_I2C_BASE
+
+#include <stddef.h>
 #include <string.h>
+#include "eeprom_i2c.h"
+#include "eeprom_scores.h"
 
-#define I2C_ADDR   (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x00))
-#define I2C_DATA   (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x04))
-#define I2C_CTRL   (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x08))
-#define I2C_STATUS (*(volatile uint32_t *)(EEPROM_I2C_BASE + 0x0C))
+/* Mapa en EEPROM ST24C04: 0x10 (magic) + 0x11..0x34 (3 x 12 bytes) */
+#define EEPROM_SCORES_MAGIC_ADDR 0x10
+#define EEPROM_SCORES_DATA_ADDR  0x11
+#define EEPROM_SCORES_MAGIC_VAL  0xA7
 
-#define EEPROM_MAGIC_ADDR 0x10
-#define EEPROM_DATA_ADDR  0x11
-#define EEPROM_MAGIC_VAL  0xA7
-
-static void eeprom_write_byte(uint8_t addr, uint8_t data) {
-    while (I2C_STATUS & 0x01);
-    I2C_ADDR = addr; I2C_DATA = data; I2C_CTRL = 0x01;
-    while (I2C_STATUS & 0x01);
-}
-
-static uint8_t eeprom_read_byte(uint8_t addr) {
-    while (I2C_STATUS & 0x01);
-    I2C_ADDR = addr; I2C_CTRL = 0x02;
-    while (I2C_STATUS & 0x01);
-    return (uint8_t)(I2C_DATA & 0xFF);
-}
-
-static void guardar_tabla(const HighScore top[MAX_SCORES]) {
+static bool guardar_tabla(const HighScore top[MAX_SCORES]) {
     const uint8_t *p = (const uint8_t *)top;
-    for (uint8_t i = 0; i < sizeof(HighScore) * MAX_SCORES; i++)
-        eeprom_write_byte((uint8_t)(EEPROM_DATA_ADDR + i), p[i]);
-    eeprom_write_byte(EEPROM_MAGIC_ADDR, EEPROM_MAGIC_VAL);
+    for (uint8_t i = 0; i < sizeof(HighScore) * MAX_SCORES; i++) {
+        if (!eeprom_i2c_write_byte((uint8_t)(EEPROM_SCORES_DATA_ADDR + i), p[i])) {
+            return false;
+        }
+    }
+    return eeprom_i2c_write_byte(EEPROM_SCORES_MAGIC_ADDR, EEPROM_SCORES_MAGIC_VAL);
 }
 
-void scores_reset(void) {
+bool scores_reset(void) {
     HighScore v[MAX_SCORES];
     for (int i = 0; i < MAX_SCORES; i++) {
         memset(v[i].nombre, 0, sizeof(v[i].nombre));
         strcpy(v[i].nombre, "---");
         v[i].score = 0;
     }
-    guardar_tabla(v);
+    return guardar_tabla(v);
 }
 
-void scores_init(void) {
-    if (eeprom_read_byte(EEPROM_MAGIC_ADDR) != EEPROM_MAGIC_VAL)
-        scores_reset();
+bool scores_init(void) {
+    uint8_t magic = 0;
+    if (!eeprom_i2c_read_byte(EEPROM_SCORES_MAGIC_ADDR, &magic)) {
+        return false;
+    }
+    if (magic != EEPROM_SCORES_MAGIC_VAL) {
+        return scores_reset();
+    }
+    return true;
 }
 
-void scores_cargar_top(HighScore top[MAX_SCORES]) {
-    scores_init();
+bool scores_cargar_top(HighScore top[MAX_SCORES]) {
+    if (top == NULL) {
+        return false;
+    }
+    if (!scores_init()) {
+        return false;
+    }
     uint8_t *p = (uint8_t *)top;
-    for (uint8_t i = 0; i < sizeof(HighScore) * MAX_SCORES; i++)
-        p[i] = eeprom_read_byte((uint8_t)(EEPROM_DATA_ADDR + i));
-    for (int j = 0; j < MAX_SCORES; j++)
-        top[j].nombre[MAX_NAME_LEN] = '\0';
+    for (uint8_t i = 0; i < sizeof(HighScore) * MAX_SCORES; i++) {
+        if (!eeprom_i2c_read_byte((uint8_t)(EEPROM_SCORES_DATA_ADDR + i), &p[i])) {
+            return false;
+        }
+    }
+    for (int j = 0; j < MAX_SCORES; j++) {
+        top[j].nombre[EEPROM_SCORES_MAX_NAME_LEN] = '\0';
+    }
+    return true;
 }
 
-void scores_registrar(const char *nombre, uint32_t nuevo_score) {
+bool scores_registrar(const char *nombre, uint32_t nuevo_score) {
+    if (nombre == NULL) {
+        return false;
+    }
     HighScore top[MAX_SCORES];
-    scores_cargar_top(top);
+    if (!scores_cargar_top(top)) {
+        return false;
+    }
     for (int i = 0; i < MAX_SCORES; i++) {
         if (nuevo_score > top[i].score) {
-            for (int j = MAX_SCORES - 1; j > i; j--) top[j] = top[j - 1];
+            for (int j = MAX_SCORES - 1; j > i; j--) {
+                top[j] = top[j - 1];
+            }
             memset(top[i].nombre, 0, sizeof(top[i].nombre));
-            for (int k = 0; k < MAX_NAME_LEN && nombre[k] != '\0'; k++) {
+            for (int k = 0; k < EEPROM_SCORES_MAX_NAME_LEN && nombre[k] != '\0'; k++) {
                 top[i].nombre[k] = nombre[k];
             }
             top[i].score = nuevo_score;
-            guardar_tabla(top);
-            break;
+            return guardar_tabla(top);
         }
     }
+    return true;
 }
+
+#endif

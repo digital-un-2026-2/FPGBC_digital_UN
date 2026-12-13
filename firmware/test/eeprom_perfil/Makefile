@@ -4,7 +4,7 @@ include $(BUILD_DIR)/software/include/generated/variables.mak
 include $(SOC_DIRECTORY)/software/common.mak
 INCLUDES += -I../..
 
-OBJECTS = crt0.o main_perfiljuego.o eeprom_perfil.o
+OBJECTS = crt0.o main_perfiljuego.o
 
 COMMA = ,
 REGULAR_LIBS = $(filter-out $(ALWAYS_LINK_LIBS),$(LIBS))
@@ -45,7 +45,7 @@ VPATH = $(BIOS_DIRECTORY):$(BIOS_DIRECTORY)/cmds:$(CPU_DIRECTORY)
 	$(assemble)
 
 clean:
-	$(RM) $(OBJECTS) demo.elf demo.bin demo.lst demo.elf.map .*~ *~
+	$(RM) $(OBJECTS) $(OBJECTS:.o=.d) demo.elf demo.bin demo.lst demo.elf.map .*~ *~
 
 .PHONY: all clean
 
