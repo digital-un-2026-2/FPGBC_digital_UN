@@ -70,15 +70,36 @@ bool scores_registrar(const char *nombre, uint32_t nuevo_score) {
     if (!scores_cargar_top(top)) {
         return false;
     }
+
+    char norm[EEPROM_SCORES_MAX_NAME_LEN + 1];
+    memset(norm, 0, sizeof(norm));
+    for (int k = 0; k < EEPROM_SCORES_MAX_NAME_LEN && nombre[k] != '\0'; k++) {
+        norm[k] = nombre[k];
+    }
+
+    /* Si el jugador ya existe en el Top 3, actualizar en sitio y reordenar sin duplicar */
+    for (int i = 0; i < MAX_SCORES; i++) {
+        if (strcmp(top[i].nombre, norm) == 0) {
+            if (nuevo_score <= top[i].score) {
+                return true;
+            }
+            top[i].score = nuevo_score;
+            while (i > 0 && top[i].score > top[i - 1].score) {
+                HighScore tmp = top[i - 1];
+                top[i - 1] = top[i];
+                top[i] = tmp;
+                i--;
+            }
+            return guardar_tabla(top);
+        }
+    }
+
     for (int i = 0; i < MAX_SCORES; i++) {
         if (nuevo_score > top[i].score) {
             for (int j = MAX_SCORES - 1; j > i; j--) {
                 top[j] = top[j - 1];
             }
-            memset(top[i].nombre, 0, sizeof(top[i].nombre));
-            for (int k = 0; k < EEPROM_SCORES_MAX_NAME_LEN && nombre[k] != '\0'; k++) {
-                top[i].nombre[k] = nombre[k];
-            }
+            memcpy(top[i].nombre, norm, sizeof(norm));
             top[i].score = nuevo_score;
             return guardar_tabla(top);
         }

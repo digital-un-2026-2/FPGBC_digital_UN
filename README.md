@@ -20,9 +20,10 @@ Si vas a programar un juego en C usando la pantalla MIPI DSI (`--video scene`) y
 - **SoC con pantalla**: `python3 soc/FPGBC_unal_target.py --video scene --build --load`
 - **Plantilla y demo interactiva**: [`firmware/test/scene/`](firmware/test/scene/) (`make` + `litex_term /dev/ttyUSB0 --kernel=demo.bin`)
 - **Referencia completa de la API gráfica (`gfx.h`)**: [`soc/FPGBC_pantalla/docs/api_grafica.md`](soc/FPGBC_pantalla/docs/api_grafica.md)
-- **Integración de Pong y arranque desde cartucho (`FPGBC_juego`)**: [`docs/juego_pong.md`](docs/juego_pong.md) y [`firmware/pong/`](firmware/pong/) (carga dinámica de gráficos en `video_scene` sin `--scene-roms`, compilación de `pong.bin` y `pong.fbi` para `flashboot` desde `0x20000000`)
+- **Integración de Pong y arranque desde cartucho (`--video scene`)**: [`docs/juego_pong.md`](docs/juego_pong.md) y [`firmware/pong/`](firmware/pong/) (motor oficial `video_scene` de `FPGBC_pantalla` + perfiles/Top 3 en EEPROM `lib_unal` + red 1 VS 1 `FPGBC_red` + audio `FPGBC_sonido`, compilación de `pong.bin` y `pong.fbi` para `flashboot` desde `0x20000000`)
 - **Grabador USB de cartuchos (`FPGBC_cartucho`)**: [`soc/FPGBC_cartucho/FPGBC_grabador/README.md`](soc/FPGBC_cartucho/FPGBC_grabador/README.md) (programación de imágenes en la Flash NOR de 8 MiB desde `pixi shell`)
 - **Periférico de sonido (`FPGBC_sonido`)**: [`docs/sonido.md`](docs/sonido.md) y demo [`firmware/test/audio/`](firmware/test/audio/) (`AudioAPU` con salida PWM + control `TC8002D`, habilitado por defecto con `--audio`)
+- **Periférico de red / GB Link (`FPGBC_red`)**: [`docs/red.md`](docs/red.md) (`Link32Host` con UART 8N1 38400 en Verilog para Pong `1 VS 1 CABLE`, habilitable con `--link`)
 
 ---
 
