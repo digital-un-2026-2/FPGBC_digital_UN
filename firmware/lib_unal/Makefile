@@ -1,7 +1,7 @@
 include ../include/generated/variables.mak
 include $(SOC_DIRECTORY)/software/common.mak
 
-OBJECTS = game_buttons.o
+OBJECTS = game_buttons.o eeprom_i2c.o eeprom_scores.o eeprom_perfil.o
 
 all: lib_unal.a
 

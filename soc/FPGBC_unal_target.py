@@ -13,6 +13,7 @@
 # Adaptado para FPGBC unal
 #
 
+import os
 import argparse
 import importlib.util
 import shutil
@@ -40,6 +41,7 @@ from FPGBC_pantalla.gateware.cores.video_mipi import (
 )
 from FPGBC_pantalla.gateware.cores.video_scene import VideoSceneMIPIDSIPHY
 from FPGBC_cartucho.FPGBC_cartridge_wb.litex.cart_ctrl_wb_litex import CartridgeWB
+from FPGBC_eeprom.gateware.i2c_litex import I2CEEPROMController
 
 
 def _load_audio_apu():
@@ -145,6 +147,7 @@ class BaseSoC(SoCCore):
         with_cartridge=False,
         with_audio=False,
         with_volume_buttons=False,
+        with_eeprom_i2c=False,
         video="",
         rom_dir=None,
         scene_roms=None,
@@ -276,6 +279,22 @@ class BaseSoC(SoCCore):
                 phy=self.video_phy, timings=(name, timings), clock_domain="mipi_byte"
             )
 
+        # EEPROM I2C (ST24C04) ---------------------------------------------------------------------
+        if with_eeprom_i2c:
+            eeprom_pads = platform.request("eeprom_i2c")
+            self.eeprom_i2c = I2CEEPROMController(
+                platform=platform,
+                pads=eeprom_pads,
+                clk_freq=int(sys_clk_freq),
+            )
+            self.bus.add_slave(
+                name="eeprom_i2c",
+                slave=self.eeprom_i2c.bus,
+                region=SoCRegion(
+                    origin=0x80450000, size=0x00001000, mode="rw", cached=False
+                ),
+            )
+
         # Buttons ----------------------------------------------------------------------------------
         if with_game_buttons:
             self.game_buttons = GPIOIn(
@@ -329,6 +348,13 @@ def main():
         "--with-game-buttons", action="store_true", help="Habilitar botones de juego"
     )
     parser.add_target_argument(
+        "--eeprom-i2c",
+        "--with-eeprom-i2c",
+        dest="with_eeprom_i2c",
+        action=argparse.BooleanOptionalAction,
+        help="Habilitar controlador EEPROM I2C (ST24C04)",
+    )
+    parser.add_target_argument(
         "--cartridge",
         dest="with_cartridge",
         action=argparse.BooleanOptionalAction,
@@ -362,6 +388,7 @@ def main():
         toolchain="apicula",
         integrated_main_ram_size=0x4000,  # 16KiB ~16KB
         with_game_buttons=True,
+        with_eeprom_i2c=True,
         with_cartridge=True,
         with_audio=True,
         with_volume_buttons=True,
@@ -376,6 +403,7 @@ def main():
         # with_spi_flash       = args.with_spi_flash,
         with_game_buttons=args.with_game_buttons,
         with_volume_buttons=args.with_volume_buttons,
+        with_eeprom_i2c=args.with_eeprom_i2c,
         video=args.video,
         rom_dir=output_dir / "gateware",
         scene_roms=args.scene_roms,

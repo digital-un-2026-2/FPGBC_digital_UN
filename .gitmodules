@@ -10,3 +10,6 @@
 [submodule "soc/FPGBC_sonido"]
 	path = soc/FPGBC_sonido
 	url = https://github.com/digital-un-2026-2/FPGBC_sonido.git
+[submodule "soc/FPGBC_eeprom"]
+	path = soc/FPGBC_eeprom
+	url = https://github.com/digital-un-2026-2/FPGBC_eeprom.git
