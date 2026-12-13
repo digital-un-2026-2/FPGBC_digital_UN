@@ -14,6 +14,7 @@
 #
 
 import argparse
+import os
 import shutil
 from pathlib import Path
 
@@ -116,7 +117,7 @@ class BaseSoC(SoCCore):
         with_spi_flash=False,
         with_game_buttons=False,
         with_cartridge=False,
-
+        with_link_uart=False,
         with_volume_buttons=False,
         video="",
         rom_dir=None,
@@ -151,8 +152,10 @@ class BaseSoC(SoCCore):
             **kwargs,
         )
 
-        from FPGBC_red.gateware.cores.link32_litex import Link32Host
-        self.link32 = Link32Host(platform, platform.request("GB_Link"), sys_clk_freq)
+        if with_link_uart:
+            from FPGBC_red.gateware.cores.link32_litex import Link32Host
+
+            self.link32 = Link32Host(platform, platform.request("GB_Link"), sys_clk_freq)
 
         # SPI Flash: 25Q16JVSIQ ----------------------------------------------------------------------
         if with_spi_flash:
@@ -296,6 +299,12 @@ def main():
         help="Habilitar controlador de cartucho (Flash + FRAM)",
     )
     parser.add_target_argument(
+        "--link-uart",
+        dest="with_link_uart",
+        action=argparse.BooleanOptionalAction,
+        help="Habilitar UART asíncrona de FPGBC_red en el puerto Link (sin SC)",
+    )
+    parser.add_target_argument(
         "--with-volume-buttons",
         action="store_true",
         help="Habilitar botones de volumen",
@@ -317,6 +326,7 @@ def main():
         integrated_main_ram_size=0x4000,  # 16KiB ~16KB
         with_game_buttons=True,
         with_cartridge=True,
+        with_link_uart=False,
     )
     args = parser.parse_args()
     output_dir = Path(
@@ -332,7 +342,7 @@ def main():
         rom_dir=output_dir / "gateware",
         scene_roms=args.scene_roms,
         with_cartridge=args.with_cartridge,
-
+        with_link_uart=args.with_link_uart,
         **parser.soc_argdict,
     )
 
