@@ -37,6 +37,9 @@ vpath %.a $(PACKAGES:%=../%)
 pong.lst: pong.elf
 	$(OBJDUMP) -d -S $< > $@
 
+pong_rom.lst: pong_rom.elf
+	$(OBJDUMP) -d -S $< > $@
+
 pong.elf: $(OBJECTS)
 	$(CC) $(LDFLAGS) -T linker.ld -N \
 		-Wl,--wrap=hal_tone -Wl,--wrap=sound_update \
@@ -51,6 +54,23 @@ pong.elf: $(OBJECTS)
 		-Wl,-Map,$@.map
 	chmod -x $@
 
+pong_rom.elf: $(OBJECTS)
+	$(CC) $(LDFLAGS) -T linker_rom.ld -N \
+		-Wl,--wrap=hal_tone -Wl,--wrap=sound_update \
+		-Wl,--wrap=hal_link_send -Wl,--wrap=hal_link_recv -o $@ \
+		$(OBJECTS) \
+		$(PACKAGES:%=-L$(BUILD_DIR)/software/%) \
+		-Wl,--start-group \
+		$(REGULAR_LIBS:lib%=-l%) \
+		$(ALWAYS_LINK_LIBFLAGS) \
+		-Wl,--end-group \
+		-Wl,--gc-sections \
+		-Wl,-Map,$@.map
+	chmod -x $@
+
+rom: pong_rom.bin
+	$(PYTHON) -m litex.soc.software.memusage pong_rom.elf $(BUILD_DIR)/software/include/generated/regions.ld $(TRIPLE)
+
 -include $(OBJECTS:.o=.d)
 
 # HAL_SCENE_DIR primero (game.c y hal_scene.c para video_scene 15x15 + EEPROM lib_unal);
@@ -64,6 +84,6 @@ VPATH = $(HAL_SCENE_DIR):$(PONG_SRC):$(PONG_ASSETS):$(CPU_DIRECTORY):$(GFX_DIR):
 	$(assemble)
 
 clean:
-	$(RM) $(OBJECTS) $(OBJECTS:.o=.d) pong.elf pong.elf.map pong.lst pong.bin pong.fbi
+	$(RM) $(OBJECTS) $(OBJECTS:.o=.d) pong.elf pong.elf.map pong.lst pong.bin pong.fbi pong_rom.elf pong_rom.elf.map pong_rom.lst pong_rom.bin
 
-.PHONY: all clean
+.PHONY: all rom clean
