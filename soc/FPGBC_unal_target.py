@@ -40,6 +40,7 @@ from FPGBC_pantalla.gateware.cores.video_mipi import (
     mipi_dsi_timings,
 )
 from FPGBC_pantalla.gateware.cores.video_scene import VideoSceneMIPIDSIPHY
+from boot_splash import VideoSceneBootSplash, stage_boot_splash_roms
 from FPGBC_cartucho.FPGBC_cartridge_wb.litex.cart_ctrl_wb_litex import CartridgeWB
 from FPGBC_eeprom.gateware.i2c_litex import I2CEEPROMController
 from FPGBC_red.gateware.cores.link32_litex import Link32Host
@@ -150,6 +151,7 @@ class BaseSoC(SoCCore):
         with_volume_buttons=False,
         with_eeprom_i2c=False,
         with_link=False,
+        with_boot_splash=True,
         video="",
         rom_dir=None,
         scene_roms=None,
@@ -255,6 +257,13 @@ class BaseSoC(SoCCore):
                     src = Path(scene_roms) / name
                     if src.exists():
                         shutil.copyfile(src, Path(rom_dir) / name)
+            elif with_boot_splash:
+                if rom_dir is not None:
+                    stage_boot_splash_roms(rom_dir)
+                self.video_boot_splash = VideoSceneBootSplash(
+                    self.video_scene,
+                    sys_clk_freq=sys_clk_freq,
+                )
         elif video and with_hyperram:
             name, timings = mipi_dsi_timings(video_timings)
             hres = timings["h_active"]
@@ -395,6 +404,12 @@ def main():
         default=None,
         help="Carpeta con ROMs .hex personalizadas para --video scene",
     )
+    parser.add_target_argument(
+        "--boot-splash",
+        dest="with_boot_splash",
+        action=argparse.BooleanOptionalAction,
+        help="Habilitar pantalla animada FPGBC_UNAL de arranque en --video scene",
+    )
     parser.add_argument(
         "--video",
         choices=("framebuffer", "colorbars", "terminal", "scene"),
@@ -411,6 +426,7 @@ def main():
         with_audio=True,
         with_volume_buttons=True,
         with_link=False,
+        with_boot_splash=True,
     )
     args = parser.parse_args()
     output_dir = Path(
@@ -429,6 +445,7 @@ def main():
         with_cartridge=args.with_cartridge,
         with_audio=args.with_audio,
         with_link=args.with_link,
+        with_boot_splash=args.with_boot_splash,
         **parser.soc_argdict,
     )
 
