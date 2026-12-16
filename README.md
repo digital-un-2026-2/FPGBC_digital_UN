@@ -2,6 +2,10 @@
 
 Repositorio principal para la ingeniería inversa de la [FPGBC](https://funnyplaying.com/products/fpgbc-kit) y el desarrollo propio en hardware y software.
 
+## Equipo Integrador
+- Samuel Felipe Hernandez - C.C 1027400044
+- Oscar Arias
+
 <details>
 <summary><h2>Contenido</h2></summary>
 
