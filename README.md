@@ -5,7 +5,8 @@ Repositorio principal para la ingeniería inversa de la [FPGBC](https://funnypla
 ## Equipo Integrador
 - Samuel Felipe Hernandez - C.C 1027400044
 - Oscar Arias
-
+### Ayuda extra
+- David Alejandro Mutumbajoy Martínez
 <details>
 <summary><h2>Contenido</h2></summary>
 
